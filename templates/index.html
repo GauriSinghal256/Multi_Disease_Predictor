@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MediScan — Multi-Disease Prediction</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #060810;
+      --surface: #0d1117;
+      --border:  rgba(255,255,255,0.07);
+      --text:    #e8eaf0;
+      --muted:   #6b7280;
+      --blue:    #3b82f6;
+      --red:     #ef4444;
+      --purple:  #8b5cf6;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── noise overlay ── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none; z-index: 0;
+    }
+
+    /* ── glow blobs ── */
+    .blob {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(120px);
+      opacity: 0.12;
+      pointer-events: none;
+      z-index: 0;
+      animation: drift 8s ease-in-out infinite alternate;
+    }
+    .blob-1 { width:500px;height:500px; background:var(--blue);   top:-100px; left:-150px; animation-delay:0s; }
+    .blob-2 { width:400px;height:400px; background:var(--red);    bottom:-80px; right:-100px; animation-delay:-3s; }
+    .blob-3 { width:300px;height:300px; background:var(--purple); top:40%; left:45%; animation-delay:-5s; }
+    @keyframes drift { from{transform:translate(0,0) scale(1)} to{transform:translate(30px,20px) scale(1.05)} }
+
+    /* ── layout ── */
+    .container { position:relative; z-index:1; max-width:1100px; margin:0 auto; padding:0 2rem; }
+
+    /* ── header ── */
+    header { padding: 2.5rem 0 1rem; display:flex; align-items:center; justify-content:space-between; }
+    .logo { font-family:'Syne',sans-serif; font-weight:800; font-size:1.4rem; letter-spacing:-.02em; }
+    .logo span { color: var(--blue); }
+    .badge { font-size:.7rem; font-weight:600; letter-spacing:.1em; text-transform:uppercase;
+             background:rgba(59,130,246,.12); color:var(--blue); border:1px solid rgba(59,130,246,.25);
+             padding:.3rem .7rem; border-radius:999px; }
+
+    /* ── hero ── */
+    .hero { padding: 5rem 0 4rem; text-align:center; }
+    .hero-eyebrow { font-size:.75rem; font-weight:600; letter-spacing:.15em; text-transform:uppercase;
+                    color:var(--muted); margin-bottom:1.2rem; }
+    .hero h1 { font-family:'Syne',sans-serif; font-weight:800; font-size:clamp(2.4rem,6vw,4rem);
+               line-height:1.05; letter-spacing:-.03em; margin-bottom:1.2rem; }
+    .hero h1 em { font-style:normal; background:linear-gradient(135deg,var(--blue),var(--purple));
+                  -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+    .hero p { color:var(--muted); font-size:1.05rem; max-width:520px; margin:0 auto; line-height:1.7; }
+
+    /* ── stats row ── */
+    .stats { display:flex; justify-content:center; gap:3rem; padding:2rem 0 4rem; }
+    .stat { text-align:center; }
+    .stat-num { font-family:'Syne',sans-serif; font-weight:700; font-size:2rem; }
+    .stat-lbl { font-size:.75rem; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin-top:.25rem; }
+
+    /* ── cards ── */
+    .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:1.5rem; padding-bottom:6rem; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 2rem;
+      cursor: pointer;
+      text-decoration: none;
+      color: inherit;
+      display: block;
+      position: relative;
+      overflow: hidden;
+      transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease;
+    }
+    .card::before {
+      content:'';
+      position:absolute; inset:0;
+      background: radial-gradient(circle at 30% 20%, var(--card-color), transparent 70%);
+      opacity:0;
+      transition: opacity .3s ease;
+    }
+    .card:hover { transform:translateY(-6px); border-color: var(--card-color); box-shadow:0 20px 60px rgba(0,0,0,.4); }
+    .card:hover::before { opacity:.06; }
+
+    .card-icon { font-size:2.4rem; margin-bottom:1.2rem; display:block; }
+    .card-title { font-family:'Syne',sans-serif; font-weight:700; font-size:1.25rem; margin-bottom:.5rem; }
+    .card-desc { color:var(--muted); font-size:.88rem; line-height:1.65; margin-bottom:1.5rem; }
+
+    .card-footer { display:flex; align-items:center; justify-content:space-between; }
+    .accuracy-badge {
+      font-size:.75rem; font-weight:600; letter-spacing:.05em;
+      background: rgba(255,255,255,.06); border:1px solid var(--border);
+      padding:.3rem .75rem; border-radius:999px; color:var(--text);
+    }
+    .accuracy-badge span { color: var(--card-color); }
+    .arrow { font-size:1.1rem; color:var(--card-color); opacity:.7; transition:opacity .2s,transform .2s; }
+    .card:hover .arrow { opacity:1; transform:translateX(4px); }
+
+    /* ── footer ── */
+    footer { border-top:1px solid var(--border); padding:1.5rem 0; text-align:center;
+             color:var(--muted); font-size:.8rem; }
+  </style>
+</head>
+<body>
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+
+  <div class="container">
+    <header>
+      <div class="logo">Medi<span>Scan</span></div>
+      <a href="/history" style="font-size:.85rem;color:var(--muted);text-decoration:none;transition:color .2s" onmouseover="this.style.color='#e8eaf0'" onmouseout="this.style.color='#6b7280'">History →</a>
+      <div class="badge">ML Powered</div>
+    </header>
+
+    <section class="hero">
+      <p class="hero-eyebrow">AI Health Prediction System</p>
+      <h1>Predict Disease Risk<br>with <em>Machine Learning</em></h1>
+      <p>Enter clinical parameters and get instant risk assessment powered by trained Random Forest models.</p>
+    </section>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-num" style="color:var(--blue)">3</div>
+        <div class="stat-lbl">Diseases</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num" style="color:var(--red)">{{ diseases.values()|map(attribute='accuracy')|list|max }}%</div>
+        <div class="stat-lbl">Top Accuracy</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num" style="color:var(--purple)">RF</div>
+        <div class="stat-lbl">Algorithm</div>
+      </div>
+    </div>
+
+    <div class="cards">
+      {% for key, d in diseases.items() %}
+      <a class="card" href="/predict/{{ key }}" style="--card-color:{{ d.color }}">
+        <span class="card-icon">{{ d.icon }}</span>
+        <div class="card-title">{{ d.title }}</div>
+        <div class="card-desc">{{ d.description }}</div>
+        <div class="card-footer">
+          <div class="accuracy-badge">Accuracy <span>{{ d.accuracy }}%</span></div>
+          <div class="arrow">→</div>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+
+    <footer>Built with Flask · scikit-learn · Random Forest &nbsp;|&nbsp; Multi-Disease Prediction System</footer>
+  </div>
+</body>
+</html>

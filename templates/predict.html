@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>{{ title }} — MediScan</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin:0; padding:0; }
+    :root {
+      --bg:      #060810;
+      --surface: #0d1117;
+      --surface2:#131720;
+      --border:  rgba(255,255,255,0.07);
+      --text:    #e8eaf0;
+      --muted:   #6b7280;
+      --accent:  {{ color }};
+    }
+    body { background:var(--bg); color:var(--text); font-family:'DM Sans',sans-serif; min-height:100vh; }
+    body::before {
+      content:''; position:fixed; inset:0;
+      background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events:none; z-index:0;
+    }
+    .blob { position:fixed; border-radius:50%; filter:blur(140px); opacity:.1; pointer-events:none; z-index:0; }
+    .blob-1 { width:500px;height:500px; background:var(--accent); top:-150px; right:-100px; }
+
+    .container { position:relative; z-index:1; max-width:900px; margin:0 auto; padding:0 2rem 4rem; }
+
+    /* nav */
+    nav { padding:2rem 0 1rem; display:flex; align-items:center; gap:1rem; }
+    .back { color:var(--muted); text-decoration:none; font-size:.88rem; display:flex; align-items:center; gap:.4rem; transition:color .2s; }
+    .back:hover { color:var(--text); }
+    .logo { font-family:'Syne',sans-serif; font-weight:800; font-size:1.2rem; margin-left:auto; }
+    .logo span { color:var(--accent); }
+
+    /* page header */
+    .page-header { padding:2.5rem 0 2rem; }
+    .page-header .eyebrow { font-size:.72rem; font-weight:600; letter-spacing:.15em; text-transform:uppercase; color:var(--muted); margin-bottom:.8rem; }
+    .page-header h1 { font-family:'Syne',sans-serif; font-weight:800; font-size:clamp(1.8rem,4vw,2.8rem); letter-spacing:-.03em; }
+    .page-header h1 .icon { margin-right:.5rem; }
+    .accuracy-chip { display:inline-flex; align-items:center; gap:.4rem; margin-top:.8rem;
+                     font-size:.75rem; font-weight:600; background:rgba(255,255,255,.05);
+                     border:1px solid var(--border); border-radius:999px; padding:.3rem .85rem; color:var(--muted); }
+    .accuracy-chip span { color:var(--accent); }
+
+    /* form */
+    .form-card { background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:2.5rem; }
+    .form-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:1.2rem; }
+
+    .field { display:flex; flex-direction:column; gap:.45rem; }
+    .field label { font-size:.78rem; font-weight:500; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); }
+    .field input {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: .95rem;
+      padding: .65rem 1rem;
+      transition: border-color .2s, box-shadow .2s;
+      outline: none;
+      width: 100%;
+    }
+    .field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
+    .field .hint { font-size:.7rem; color:var(--muted); }
+
+    /* submit */
+    .form-footer { margin-top:2rem; display:flex; align-items:center; gap:1rem; flex-wrap:wrap; }
+    .btn-predict {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 1rem;
+      padding: .85rem 2.5rem;
+      cursor: pointer;
+      transition: opacity .2s, transform .2s;
+      letter-spacing: .02em;
+    }
+    .btn-predict:hover { opacity:.88; transform:translateY(-1px); }
+    .btn-predict:active { transform:translateY(0); }
+    .btn-reset { background:transparent; color:var(--muted); border:1px solid var(--border);
+                 border-radius:12px; font-family:'DM Sans',sans-serif; font-size:.9rem;
+                 padding:.85rem 1.8rem; cursor:pointer; transition:border-color .2s,color .2s; }
+    .btn-reset:hover { border-color:var(--text); color:var(--text); }
+
+    /* result */
+    #result { margin-top:2rem; border-radius:16px; padding:2rem; display:none; border:1px solid var(--border); }
+    #result.positive { background:rgba(239,68,68,.07);  border-color:rgba(239,68,68,.25); }
+    #result.negative { background:rgba(34,197,94,.07);  border-color:rgba(34,197,94,.25); }
+    #result.loading  { background:rgba(255,255,255,.03); }
+
+    .result-header { display:flex; align-items:center; gap:1rem; margin-bottom:1.2rem; }
+    .result-icon { font-size:2rem; }
+    .result-label { font-family:'Syne',sans-serif; font-weight:700; font-size:1.3rem; }
+    .result-sub { color:var(--muted); font-size:.85rem; margin-top:.2rem; }
+
+    .risk-bar-wrap { margin-top:1.2rem; }
+    .risk-label { font-size:.75rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin-bottom:.5rem; }
+    .risk-bar-bg { background:rgba(255,255,255,.07); border-radius:999px; height:8px; overflow:hidden; }
+    .risk-bar-fill { height:100%; border-radius:999px; transition:width 1s cubic-bezier(.4,0,.2,1); width:0; }
+    .risk-percent { font-family:'Syne',sans-serif; font-weight:700; font-size:1.6rem; margin-top:.6rem; }
+
+    .spinner { display:inline-block; width:28px; height:28px; border:3px solid var(--border);
+               border-top-color:var(--accent); border-radius:50%; animation:spin .7s linear infinite; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="blob blob-1"></div>
+
+  <div class="container">
+    <nav>
+      <a class="back" href="/">← Back</a>
+      <div class="logo">Medi<span>Scan</span></div>
+    </nav>
+
+    <div class="page-header">
+      <div class="eyebrow">Disease Prediction</div>
+      <h1><span class="icon">{{ icon }}</span>{{ title }}</h1>
+      <div class="accuracy-chip">Model Accuracy <span>{{ accuracy }}%</span></div>
+    </div>
+
+    <div class="form-card">
+      <div class="form-grid" id="formGrid">
+        {% for feat in features %}
+        <div class="field">
+          <label for="{{ feat.name }}">{{ feat.label }}</label>
+          <input type="number" step="any" id="{{ feat.name }}" name="{{ feat.name }}"
+                 placeholder="e.g. {{ feat.hint }}" required />
+          {% if feat.hint %}
+          <span class="hint">Range: {{ feat.hint }}</span>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="form-footer">
+        <button class="btn-predict" onclick="runPrediction()">Predict Risk →</button>
+        <button class="btn-reset"   onclick="resetForm()">Clear</button>
+      </div>
+
+      <!-- Result panel -->
+      <div id="result"></div>
+    </div>
+  </div>
+
+  <script>
+    const DISEASE = "{{ disease }}";
+
+    async function runPrediction() {
+      const inputs = document.querySelectorAll('#formGrid input');
+      const formData = new FormData();
+      let valid = true;
+
+      inputs.forEach(inp => {
+        if (!inp.value.trim()) { inp.style.borderColor='#ef4444'; valid=false; }
+        else { inp.style.borderColor=''; formData.append(inp.name, inp.value); }
+      });
+      if (!valid) { showError("Please fill in all fields."); return; }
+
+      showLoading();
+
+      try {
+        const res  = await fetch(`/predict/${DISEASE}`, { method:'POST', body:formData });
+        const data = await res.json();
+        if (data.error) { showError(data.error); return; }
+        showResult(data);
+      } catch(e) {
+        showError("Network error. Please try again.");
+      }
+    }
+
+    function showLoading() {
+      const r = document.getElementById('result');
+      r.className = 'loading';
+      r.style.display = 'block';
+      r.innerHTML = `<div style="display:flex;align-items:center;gap:1rem;color:var(--muted)">
+        <div class="spinner"></div> <span>Analyzing data…</span></div>`;
+    }
+
+    function showResult(data) {
+      const r = document.getElementById('result');
+      r.className = data.positive ? 'positive' : 'negative';
+      const icon  = data.positive ? '⚠️' : '✅';
+      const color = data.positive ? '#ef4444' : '#22c55e';
+      r.innerHTML = `
+        <div class="result-header">
+          <div class="result-icon">${icon}</div>
+          <div>
+            <div class="result-label">${data.label}</div>
+            <div class="result-sub">Confidence: ${data.confidence}%</div>
+          </div>
+        </div>
+        <div class="risk-bar-wrap">
+          <div class="risk-label">Risk Probability</div>
+          <div class="risk-bar-bg"><div class="risk-bar-fill" id="riskBar" style="background:${color}"></div></div>
+          <div class="risk-percent" style="color:${color}">${data.risk_percent}%</div>
+        </div>
+        <p style="margin-top:1.2rem;color:var(--muted);font-size:.85rem;line-height:1.6">
+          ${data.positive
+            ? '⚕️ This result suggests elevated risk. Please consult a qualified healthcare professional for proper diagnosis.'
+            : '✔️ Results suggest lower risk. Maintain a healthy lifestyle and consult a doctor for regular check-ups.'}
+        </p>`;
+
+      // Animate bar
+      setTimeout(() => {
+        document.getElementById('riskBar').style.width = data.risk_percent + '%';
+      }, 100);
+    }
+
+    function showError(msg) {
+      const r = document.getElementById('result');
+      r.className = '';
+      r.style.display = 'block';
+      r.innerHTML = `<div style="color:#f87171;display:flex;align-items:center;gap:.6rem">⚠️ ${msg}</div>`;
+    }
+
+    function resetForm() {
+      document.querySelectorAll('#formGrid input').forEach(i => { i.value=''; i.style.borderColor=''; });
+      const r = document.getElementById('result');
+      r.style.display = 'none';
+      r.innerHTML = '';
+    }
+  </script>
+</body>
+</html>
